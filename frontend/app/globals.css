@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --orbit-purple: #505086;
+  --solar-gold: #ffba00;
+  --nebula-laven: #6b6ba8;
+  --stellar-gray: #f3f4f6;
+  --space-black: #1f2937;
+  --growth-green: #22c55e;
+}
+
+body {
+  @apply bg-white text-space-black font-arabic antialiased;
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}

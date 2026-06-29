@@ -1,0 +1,332 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ══════════════════════════════════
+// USERS
+// ══════════════════════════════════
+
+model User {
+  id            String    @id @default(cuid())
+  email         String?   @unique
+  phone         String?   @unique
+  name          String
+  password      String
+  role          Role      @default(STUDENT)
+  isVerified    Boolean   @default(false)
+  isTrial       Boolean   @default(true)
+  trialEndsAt   DateTime?
+  referralCode  String    @unique
+  referredBy    String?
+  avatar        String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  subscriptions     Subscription[]
+  subscriptionRequests SubscriptionRequest[]
+  enrollments       Enrollment[]
+  examAttempts      ExamAttempt[]
+  certificates      Certificate[]
+  teacherEarnings   TeacherEarning[]
+  referralsSent     Referral[]       @relation("ReferrerRelation")
+  referralsReceived Referral[]       @relation("ReferredRelation")
+  courses           Course[]         @relation("TeacherCourses")
+  platformRequests  PlatformRequest[]
+  lessonCompletions LessonCompletion[]
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+// ══════════════════════════════════
+// SUBSCRIPTIONS
+// ══════════════════════════════════
+
+model Plan {
+  id            String         @id @default(cuid())
+  nameAr        String
+  price         Float
+  duration      Int
+  courseLimit   Int
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  subscriptions Subscription[]
+  subscriptionRequests SubscriptionRequest[]
+}
+
+model Subscription {
+  id        String    @id @default(cuid())
+  userId    String
+  planId    String
+  status    SubStatus @default(ACTIVE)
+  startDate DateTime  @default(now())
+  endDate   DateTime
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id])
+  plan      Plan      @relation(fields: [planId], references: [id])
+}
+
+enum SubStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+model SubscriptionRequest {
+  id        String              @id @default(cuid())
+  userId    String
+  planId    String
+  status    SubRequestStatus    @default(PENDING)
+  notes     String?
+  createdAt DateTime            @default(now())
+  user      User                @relation(fields: [userId], references: [id])
+  plan      Plan                @relation(fields: [planId], references: [id])
+}
+
+enum SubRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// ══════════════════════════════════
+// COURSES
+// ══════════════════════════════════
+
+model Course {
+  id          String         @id @default(cuid())
+  titleAr     String
+  description String
+  price       Float          @default(0)
+  isFree      Boolean        @default(false)
+  isPaid      Boolean        @default(false)
+  teacherId   String
+  isPublished Boolean        @default(false)
+  isApproved  Boolean        @default(false)
+  thumbnail   String?
+  category    CourseCategory
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  teacher      User             @relation("TeacherCourses", fields: [teacherId], references: [id])
+  lessons      Lesson[]
+  exams        Exam[]
+  enrollments  Enrollment[]
+  questions    Question[]
+  certificates Certificate[]
+  earnings     TeacherEarning[]
+}
+
+enum CourseCategory {
+  QUDURAT
+  TAHSILI
+}
+
+model Enrollment {
+  id          String   @id @default(cuid())
+  userId      String
+  courseId    String
+  progress    Float    @default(0)
+  isCompleted Boolean  @default(false)
+  enrolledAt  DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id])
+  course      Course   @relation(fields: [courseId], references: [id])
+
+  @@unique([userId, courseId])
+}
+
+// ══════════════════════════════════
+// LESSONS
+// ══════════════════════════════════
+
+model Lesson {
+  id        String     @id @default(cuid())
+  courseId  String
+  titleAr   String
+  type      LessonType
+  videoUrl  String?
+  pdfUrl    String?
+  duration  Int?
+  order     Int
+  createdAt DateTime   @default(now())
+  course    Course     @relation(fields: [courseId], references: [id])
+  completions LessonCompletion[]
+}
+
+enum LessonType {
+  VIDEO
+  PDF
+  BOTH
+}
+
+model LessonCompletion {
+  id          String   @id @default(cuid())
+  userId      String
+  lessonId    String
+  completedAt DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id])
+  lesson      Lesson   @relation(fields: [lessonId], references: [id])
+
+  @@unique([userId, lessonId])
+}
+
+// ══════════════════════════════════
+// QUESTIONS BANK
+// ══════════════════════════════════
+
+model Question {
+  id            String       @id @default(cuid())
+  courseId      String
+  text          String
+  type          QuestionType
+  optionA       String?
+  optionB       String?
+  optionC       String?
+  optionD       String?
+  correctAnswer String
+  explanation   String?
+  createdAt     DateTime     @default(now())
+  course        Course       @relation(fields: [courseId], references: [id])
+}
+
+enum QuestionType {
+  MCQ
+  TRUE_FALSE
+}
+
+// ══════════════════════════════════
+// EXAMS
+// ══════════════════════════════════
+
+model Exam {
+  id          String        @id @default(cuid())
+  courseId    String
+  titleAr     String
+  duration    Int
+  passScore   Int           @default(85)
+  order       Int
+  questionIds Json
+  createdAt   DateTime      @default(now())
+  course      Course        @relation(fields: [courseId], references: [id])
+  attempts    ExamAttempt[]
+}
+
+model ExamAttempt {
+  id         String    @id @default(cuid())
+  examId     String
+  userId     String
+  score      Float
+  passed     Boolean
+  answers    Json
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  exam       Exam      @relation(fields: [examId], references: [id])
+  user       User      @relation(fields: [userId], references: [id])
+}
+
+// ══════════════════════════════════
+// CERTIFICATES
+// ══════════════════════════════════
+
+model Certificate {
+  id             String   @id @default(cuid())
+  userId         String
+  courseId       String
+  issuedAt       DateTime @default(now())
+  certificateUrl String?
+  user           User     @relation(fields: [userId], references: [id])
+  course         Course   @relation(fields: [courseId], references: [id])
+
+  @@unique([userId, courseId])
+}
+
+// ══════════════════════════════════
+// TEACHER EARNINGS
+// ══════════════════════════════════
+
+model TeacherEarning {
+  id             String        @id @default(cuid())
+  teacherId      String
+  courseId       String
+  amount         Float
+  commissionRate Float
+  status         EarningStatus @default(PENDING)
+  createdAt      DateTime      @default(now())
+  teacher        User          @relation(fields: [teacherId], references: [id])
+  course         Course        @relation(fields: [courseId], references: [id])
+}
+
+enum EarningStatus {
+  PENDING
+  PAID
+}
+
+// ══════════════════════════════════
+// REFERRALS
+// ══════════════════════════════════
+
+model Referral {
+  id            String   @id @default(cuid())
+  referrerId    String
+  referredId    String
+  discountValue Float
+  isUsed        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  referrer      User     @relation("ReferrerRelation", fields: [referrerId], references: [id])
+  referred      User     @relation("ReferredRelation", fields: [referredId], references: [id])
+}
+
+// ══════════════════════════════════
+// PLATFORMS
+// ══════════════════════════════════
+
+model Platform {
+  id          String            @id @default(cuid())
+  titleAr     String
+  description String
+  features    Json
+  images      Json
+  videoUrl    String?
+  isActive    Boolean           @default(true)
+  order       Int               @default(0)
+  createdAt   DateTime          @default(now())
+  requests    PlatformRequest[]
+}
+
+model PlatformRequest {
+  id           String        @id @default(cuid())
+  platformId   String
+  userId       String?
+  name         String
+  phone        String
+  studentCount Int
+  notes        String?
+  status       RequestStatus @default(NEW)
+  createdAt    DateTime      @default(now())
+  platform     Platform      @relation(fields: [platformId], references: [id])
+  user         User?         @relation(fields: [userId], references: [id])
+}
+
+enum RequestStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
+// ══════════════════════════════════
+// SETTINGS
+// ══════════════════════════════════
+
+model Setting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
+}
